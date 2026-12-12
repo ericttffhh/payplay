@@ -90,8 +90,57 @@
         <button class="icon-btn" id="openAuthBtn" title="登入 / 註冊雲端帳號 (同步資金與戰績)">
           👤 登入 / 註冊
         </button>
+
+        <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="開啟功能選單">
+          ☰ 選單
+        </button>
       </div>
     </header>
+
+    <!-- Mobile Slide-Out Navigation & Tools Drawer -->
+    <div class="mobile-drawer-backdrop hidden" id="mobileDrawerBackdrop">
+      <div class="mobile-drawer" id="mobileDrawer">
+        <div class="mobile-drawer-head">
+          <strong>☰ K-Pulse Pro 選單</strong>
+          <button class="modal-close" id="closeMobileDrawer">✕</button>
+        </div>
+        <div class="mobile-drawer-section">
+          <div class="mobile-drawer-label">功能分頁</div>
+          <div class="mobile-drawer-nav" id="mobileDrawerNav">
+            <button class="m-nav-btn active" data-view="trade">📈 交易練習台</button>
+            <button class="m-nav-btn" data-view="academy">📚 K線看盤學院</button>
+            <button class="m-nav-btn" data-view="quiz">🎯 形態辨識測驗</button>
+            <button class="m-nav-btn" data-view="scenarios">🏆 實戰劇本關卡</button>
+            <button class="m-nav-btn" data-view="battle">⚔️ 多人對戰</button>
+            <button class="m-nav-btn" data-view="analytics">📊 交易複盤分析</button>
+          </div>
+        </div>
+        <div class="mobile-drawer-section">
+          <div class="mobile-drawer-label">背景音樂 & 音效</div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <select id="mobileBgmSelect" class="symbol-select" style="flex:1;font-size:13px">
+              <option value="off">🔇 音樂: 關</option>
+              <option value="lofi">☕ Lo-Fi 專注看盤</option>
+              <option value="synth">🌃 賽博龐克電子</option>
+              <option value="epic">⚔️ 史詩對戰交響</option>
+              <option value="chiptune">🎹 8-Bit 街機電玩</option>
+            </select>
+            <button class="btn-sm" id="mobileSfxBtn">🔊 音效</button>
+          </div>
+        </div>
+        <div class="mobile-drawer-section">
+          <div class="mobile-drawer-label">帳戶與工具</div>
+          <div class="mobile-drawer-actions">
+            <button class="btn-sm btn-accent full-w" id="mobileAuthBtn">👤 登入 / 註冊雲端帳號</button>
+            <button class="btn-sm full-w" id="mobileCalcBtn">🧮 風控與以損定倉計算機</button>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <button class="btn-sm" id="mobileModeToggleBtn">🔄 切換模擬/實盤</button>
+              <button class="btn-sm danger-ghost" id="mobileResetBtn">↺ 重置模擬金</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- Active Scenario Mission Banner (visible only during a challenge) -->
     <div class="mission-hud hidden" id="missionHud">
@@ -182,8 +231,15 @@
           </div>
         </div>
 
+        <!-- Mobile Terminal Section Switcher (visible <= 900px) -->
+        <div class="mobile-trade-tabs" id="mobileTradeTabs">
+          <button class="m-trade-tab active" data-mtab="chart">📈 K線看盤</button>
+          <button class="m-trade-tab" data-mtab="order">⚡ 下單開倉</button>
+          <button class="m-trade-tab" data-mtab="dock">📋 持倉 / 解盤</button>
+        </div>
+
         <!-- Terminal Grid -->
-        <div class="terminal-grid">
+        <div class="terminal-grid" data-mobile-tab="chart" id="terminalGrid">
           <!-- Left + Center: Chart + Positions/Coach -->
           <div class="terminal-center">
             <!-- Chart Toolbar -->

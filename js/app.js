@@ -149,6 +149,7 @@ class KPulseApp {
     // View navigation
     const switchView = (viewName) => {
       document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === viewName));
+      document.querySelectorAll('.m-nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === viewName));
       document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${viewName}`));
       if (viewName === 'trade') {
         requestAnimationFrame(() => this.chart.resize());
@@ -419,6 +420,69 @@ class KPulseApp {
       this.sound.setSfxEnabled(!this.sound.sfxEnabled);
       sfxBtn.classList.toggle('active', this.sound.sfxEnabled);
       sfxBtn.textContent = this.sound.sfxEnabled ? '🔊' : '🔇';
+    });
+
+    // Mobile Menu Drawer & Terminal Sub-Menu Tabs
+    const drawerBackdrop = document.getElementById('mobileDrawerBackdrop');
+    const closeDrawer = () => drawerBackdrop.classList.add('hidden');
+    document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+      document.getElementById('mobileBgmSelect').value = bgmSelect.value;
+      document.getElementById('mobileSfxBtn').textContent = this.sound.sfxEnabled ? '🔊 音效開' : '🔇 音效關';
+      document.getElementById('mobileAuthBtn').textContent = this.auth?.isLoggedIn()
+        ? `👤 ${this.auth.user.nickname} (已同步)`
+        : '👤 登入 / 註冊雲端帳號';
+      drawerBackdrop.classList.remove('hidden');
+    });
+    document.getElementById('closeMobileDrawer').addEventListener('click', closeDrawer);
+    drawerBackdrop.addEventListener('click', (e) => {
+      if (e.target === drawerBackdrop) closeDrawer();
+    });
+
+    document.querySelectorAll('.m-nav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        switchView(btn.dataset.view);
+        closeDrawer();
+      });
+    });
+
+    const mBgm = document.getElementById('mobileBgmSelect');
+    mBgm.addEventListener('change', () => {
+      bgmSelect.value = mBgm.value;
+      this.sound.setTrack(mBgm.value);
+      if (mBgm.value !== 'off') this.toast(`🎵 已切換電台：${mBgm.options[mBgm.selectedIndex].text}`, 'info');
+    });
+    document.getElementById('mobileSfxBtn').addEventListener('click', () => {
+      sfxBtn.click();
+      document.getElementById('mobileSfxBtn').textContent = this.sound.sfxEnabled ? '🔊 音效開' : '🔇 音效關';
+    });
+    document.getElementById('mobileAuthBtn').addEventListener('click', () => {
+      closeDrawer();
+      this._openAuthModal();
+    });
+    document.getElementById('mobileCalcBtn').addEventListener('click', () => {
+      closeDrawer();
+      this.calcModal.open();
+    });
+    document.getElementById('mobileModeToggleBtn').addEventListener('click', () => {
+      closeDrawer();
+      this._switchFeedMode(this.feedMode === 'sim' ? 'live' : 'sim');
+    });
+    document.getElementById('mobileResetBtn').addEventListener('click', () => {
+      closeDrawer();
+      document.getElementById('resetAccountBtn').click();
+    });
+
+    document.querySelectorAll('.m-trade-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.m-trade-tab').forEach((t) => t.classList.remove('active'));
+        tab.classList.add('active');
+        const target = tab.dataset.mtab;
+        document.getElementById('terminalGrid').dataset.mobileTab = target;
+        if (target === 'chart') requestAnimationFrame(() => this.chart.resize());
+        if (target === 'dock' && document.getElementById('dock-coach').classList.contains('active')) {
+          this._renderLiveCoach();
+        }
+      });
     });
   }
 
