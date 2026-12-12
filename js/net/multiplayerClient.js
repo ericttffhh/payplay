@@ -9,6 +9,9 @@ export class MultiplayerClient {
     this.playerId = null;
     this.room = null;
     this.eventSource = null;
+    this.pollTimer = null;
+    this.lastStatus = null;
+    this.lastCandleCount = 0;
     this.handlers = {};
   }
 
@@ -103,6 +106,13 @@ export class MultiplayerClient {
     this.disconnectStream();
     if (!this.roomId || !this.playerId) return;
 
+    if (this.room?.transport === 'poll') {
+      this.lastStatus = this.room.status;
+      this.lastCandleCount = this.room.candles?.length || 0;
+      this.pollTimer = setInterval(() => this._pollOnce(), 650);
+      return;
+    }
+
     const url = `/api/room/events?roomId=${encodeURIComponent(this.roomId)}&playerId=${encodeURIComponent(this.playerId)}`;
     this.eventSource = new EventSource(url);
 
@@ -123,10 +133,53 @@ export class MultiplayerClient {
     };
   }
 
+  async _pollOnce() {
+    if (!this.roomId) return;
+    try {
+      const res = await fetch(`/api/room/poll?roomId=${encodeURIComponent(this.roomId)}`);
+      if (!res.ok) return;
+      const { room } = await res.json();
+      if (!room) return;
+      this.room = room;
+
+      if (this.lastStatus === 'waiting' && room.status === 'running') {
+        this.lastStatus = 'running';
+        this.lastCandleCount = room.candles.length;
+        this._emit('match_start', room);
+        return;
+      }
+
+      if (room.status === 'running') {
+        if (room.candles.length > this.lastCandleCount) {
+          for (let i = this.lastCandleCount; i < room.candles.length; i++) {
+            this._emit('candle_tick', {
+              candle: room.candles[i],
+              remainingSec: room.remainingSec,
+              players: room.players,
+              feed: room.feed,
+            });
+          }
+          this.lastCandleCount = room.candles.length;
+        } else {
+          this._emit('room_update', room);
+        }
+      } else if (this.lastStatus !== 'finished' && room.status === 'finished') {
+        this.lastStatus = 'finished';
+        this._emit('match_end', room);
+      } else {
+        this._emit('room_update', room);
+      }
+    } catch (_) {}
+  }
+
   disconnectStream() {
     if (this.eventSource) {
       this.eventSource.close();
       this.eventSource = null;
+    }
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
     }
   }
 }
