@@ -1,5 +1,5 @@
 /**
- * K-Pulse Pro — Web Audio Multi-Genre BGM & Trading SFX Synthesizer
+ * K-Pulse Pro — Web Audio Multi-Genre BGM & Trading SFX Synthesizer (v1.1)
  * Zero external audio files required; 100% browser-native Web Audio API.
  * Genres:
  * 1. lofi     — ☕ Lo-Fi 專注看盤 (Warm Rhodes chords + soft beat)
@@ -204,3 +204,4 @@ export class SoundEngine {
     }
   }
 }
+
