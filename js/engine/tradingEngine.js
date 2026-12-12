@@ -267,8 +267,12 @@ export class TradingEngine {
       existing.margin += margin;
       existing.leverage = Math.round((totalQty * avgEntry) / existing.margin);
       existing.openFee += fee;
+      existing.guardCandleTime = time;
       if (tpPrice) existing.tpPrice = tpPrice;
-      if (slPrice) existing.slPrice = slPrice;
+      if (slPrice) {
+        existing.slPrice = slPrice;
+        existing.hadStopLoss = true;
+      }
       existing.liqPrice = estimateLiquidationPrice({
         side: existing.side,
         entryPrice: existing.entryPrice,
@@ -305,6 +309,7 @@ export class TradingEngine {
       hadStopLoss: Boolean(slPrice),
       openFee: fee,
       openedAt: time,
+      guardCandleTime: time,
     };
 
     this.positions.push(pos);
@@ -408,14 +413,18 @@ export class TradingEngine {
   onMarketCandle(symbol, candle) {
     const events = [];
     const { high, low, close, time } = candle;
+    const justFilledPosIds = new Set();
 
     // 1. Check Open Orders
+    // For orders created on this exact candle, evaluate against live `close` (not historical candle high/low)
     for (let i = this.openOrders.length - 1; i >= 0; i--) {
       const o = this.openOrders[i];
       if (o.symbol !== symbol) continue;
+      const checkHigh = o.createdAt === time ? close : high;
+      const checkLow = o.createdAt === time ? close : low;
 
       if (o.orderType === 'limit') {
-        const hit = (o.side === 'long' && low <= o.limitPrice) || (o.side === 'short' && high >= o.limitPrice);
+        const hit = (o.side === 'long' && checkLow <= o.limitPrice) || (o.side === 'short' && checkHigh >= o.limitPrice);
         if (hit) {
           this.openOrders.splice(i, 1);
           const res = this._executeFill({
@@ -430,12 +439,15 @@ export class TradingEngine {
             isMaker: true,
             time,
           });
-          if (res.ok) events.push({ type: 'fill', text: `限價單成交：${o.symbol} ${o.side === 'long' ? '多單' : '空單'} @ ${o.limitPrice}` });
+          if (res.ok) {
+            if (res.position) justFilledPosIds.add(res.position.id);
+            events.push({ type: 'fill', text: `限價單成交：${o.symbol} ${o.side === 'long' ? '多單' : '空單'} @ ${o.limitPrice}` });
+          }
         }
       } else if (o.orderType === 'stop') {
         const triggered =
-          (o.triggerDir === 'above' && high >= o.triggerPrice) ||
-          (o.triggerDir === 'below' && low <= o.triggerPrice);
+          (o.triggerDir === 'above' && checkHigh >= o.triggerPrice) ||
+          (o.triggerDir === 'below' && checkLow <= o.triggerPrice);
         if (triggered) {
           this.openOrders.splice(i, 1);
           const res = this._executeFill({
@@ -450,15 +462,23 @@ export class TradingEngine {
             isMaker: false,
             time,
           });
-          if (res.ok) events.push({ type: 'fill', text: `條件單觸發成交：${o.symbol} @ ${o.triggerPrice}` });
+          if (res.ok) {
+            if (res.position) justFilledPosIds.add(res.position.id);
+            events.push({ type: 'fill', text: `條件單觸發成交：${o.symbol} @ ${o.triggerPrice}` });
+          }
         }
       }
     }
 
     // 2. Check Open Positions (Liquidation first, then SL, then TP — conservative order)
+    // For positions opened/added on the current forming candle, evaluate against live `close`
+    // so historical wicks from before entry never falsely trigger SL/TP/Liquidation.
     for (let i = this.positions.length - 1; i >= 0; i--) {
       const p = this.positions[i];
-      if (p.symbol !== symbol) continue;
+      if (p.symbol !== symbol || justFilledPosIds.has(p.id)) continue;
+
+      const evalHigh = p.guardCandleTime === time ? close : high;
+      const evalLow = p.guardCandleTime === time ? close : low;
 
       // Recompute cross liq price dynamically
       p.liqPrice = estimateLiquidationPrice({
@@ -471,8 +491,8 @@ export class TradingEngine {
       });
 
       const liqHit =
-        (p.side === 'long' && low <= p.liqPrice) ||
-        (p.side === 'short' && high >= p.liqPrice);
+        (p.side === 'long' && evalLow <= p.liqPrice) ||
+        (p.side === 'short' && evalHigh >= p.liqPrice);
 
       if (liqHit) {
         const rec = this.closePosition(p.id, p.liqPrice, 1, '強制平倉 (爆倉)', time);
@@ -487,8 +507,8 @@ export class TradingEngine {
 
       if (p.slPrice) {
         const slHit =
-          (p.side === 'long' && low <= p.slPrice) ||
-          (p.side === 'short' && high >= p.slPrice);
+          (p.side === 'long' && evalLow <= p.slPrice) ||
+          (p.side === 'short' && evalHigh >= p.slPrice);
         if (slHit) {
           const rec = this.closePosition(p.id, p.slPrice, 1, '觸發止損 (SL)', time);
           if (rec) {
@@ -503,8 +523,8 @@ export class TradingEngine {
 
       if (p.tpPrice) {
         const tpHit =
-          (p.side === 'long' && high >= p.tpPrice) ||
-          (p.side === 'short' && low <= p.tpPrice);
+          (p.side === 'long' && evalHigh >= p.tpPrice) ||
+          (p.side === 'short' && evalLow <= p.tpPrice);
         if (tpHit) {
           const rec = this.closePosition(p.id, p.tpPrice, 1, '觸發止盈 (TP)', time);
           if (rec) {
