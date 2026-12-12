@@ -2601,59 +2601,22 @@ html, body {
     white-space: nowrap;
   }
 
-  .mobile-trade-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    background: var(--bg-panel);
-    border-bottom: 1px solid var(--border);
-    padding: 4px 6px;
-    gap: 4px;
+  /* OKX-style Vertical Scroll Trading Page on Mobile: Chart -> Order Panel -> Positions Dock */
+  .terminal-grid {
+    display: flex !important;
+    flex-direction: column;
+    gap: 6px;
+    padding: 4px;
   }
 
-  .m-trade-tab {
-    background: var(--bg-root);
-    border: 1px solid var(--border);
-    color: var(--text-secondary);
-    font-size: 12.5px;
-    font-weight: 700;
-    padding: 8px 4px;
-    border-radius: 6px;
-    cursor: pointer;
+  .terminal-center {
+    display: contents;
   }
 
-  .m-trade-tab.active {
-    background: var(--accent-bg);
-    border-color: rgba(240, 185, 11, 0.45);
-    color: var(--accent);
-  }
-
-  /* Menu-switched Terminal Sections on Mobile: no cramped stacking or broken widths */
-  .terminal-grid[data-mobile-tab="chart"] .terminal-order,
-  .terminal-grid[data-mobile-tab="chart"] .bottom-dock {
-    display: none !important;
-  }
-
-  .terminal-grid[data-mobile-tab="order"] .chart-toolbar,
-  .terminal-grid[data-mobile-tab="order"] .chart-stage,
-  .terminal-grid[data-mobile-tab="order"] .bottom-dock {
-    display: none !important;
-  }
-
-  .terminal-grid[data-mobile-tab="dock"] .chart-toolbar,
-  .terminal-grid[data-mobile-tab="dock"] .chart-stage,
-  .terminal-grid[data-mobile-tab="dock"] .terminal-order {
-    display: none !important;
-  }
-
-  .terminal-grid[data-mobile-tab="chart"] .chart-stage {
-    height: calc(100dvh - 235px);
-    min-height: 360px;
-  }
-
-  .terminal-grid[data-mobile-tab="dock"] .bottom-dock {
-    height: calc(100dvh - 190px);
-    max-height: none;
-  }
+  .chart-toolbar { order: 1; }
+  .chart-stage { order: 2; height: 340px; min-height: 320px; flex: none; }
+  .terminal-order { order: 3; }
+  .bottom-dock { order: 4; height: auto; min-height: 260px; max-height: 440px; }
 
   .ticker-stats {
     display: none;

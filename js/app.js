@@ -471,19 +471,6 @@ class KPulseApp {
       closeDrawer();
       document.getElementById('resetAccountBtn').click();
     });
-
-    document.querySelectorAll('.m-trade-tab').forEach((tab) => {
-      tab.addEventListener('click', () => {
-        document.querySelectorAll('.m-trade-tab').forEach((t) => t.classList.remove('active'));
-        tab.classList.add('active');
-        const target = tab.dataset.mtab;
-        document.getElementById('terminalGrid').dataset.mobileTab = target;
-        if (target === 'chart') requestAnimationFrame(() => this.chart.resize());
-        if (target === 'dock' && document.getElementById('dock-coach').classList.contains('active')) {
-          this._renderLiveCoach();
-        }
-      });
-    });
   }
 
   _setLeverage(val) {
