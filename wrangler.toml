@@ -1,0 +1,13 @@
+name = "kpulse-pro"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[assets]
+directory = "."
+binding = "ASSETS"
+
+# Bind your Cloudflare D1 Database here (create in Cloudflare Dashboard -> D1 SQL Database)
+[[d1_databases]]
+binding = "DB"
+database_name = "kpulse-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"

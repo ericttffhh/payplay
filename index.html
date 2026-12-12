@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>K-Pulse Pro — 加密貨幣合約交易練習與 K 線看盤實戰學院</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Top Global Navigation -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand" id="brandHome" title="回到交易練習台">
+          <span class="brand-logo">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <rect x="4" y="6" width="4" height="10" rx="1" fill="#0ecb81"/>
+              <line x1="6" y1="2" x2="6" y2="20" stroke="#0ecb81" stroke-width="1.8" stroke-linecap="round"/>
+              <rect x="10" y="9" width="4" height="8" rx="1" fill="#f6465d"/>
+              <line x1="12" y1="5" x2="12" y2="21" stroke="#f6465d" stroke-width="1.8" stroke-linecap="round"/>
+              <rect x="16" y="4" width="4" height="11" rx="1" fill="#f0b90b"/>
+              <line x1="18" y1="1" x2="18" y2="19" stroke="#f0b90b" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <div class="brand-text">
+            <span class="brand-name">K-Pulse <span class="brand-pro">PRO</span></span>
+            <span class="brand-sub">合約模擬交易 × K線看盤實戰</span>
+          </div>
+        </div>
+
+        <nav class="main-nav" id="mainNav">
+          <button class="nav-btn active" data-view="trade">
+            <span class="nav-icon">📈</span> 交易練習台
+          </button>
+          <button class="nav-btn" data-view="academy">
+            <span class="nav-icon">📚</span> K線看盤學院
+          </button>
+          <button class="nav-btn" data-view="quiz">
+            <span class="nav-icon">🎯</span> 形態辨識測驗
+          </button>
+          <button class="nav-btn" data-view="scenarios">
+            <span class="nav-icon">🏆</span> 實戰劇本關卡
+          </button>
+          <button class="nav-btn" data-view="battle">
+            <span class="nav-icon">⚔️</span> 多人對戰
+          </button>
+          <button class="nav-btn" data-view="analytics">
+            <span class="nav-icon">📊</span> 交易複盤分析
+          </button>
+        </nav>
+      </div>
+
+      <div class="topbar-right">
+        <div class="mode-switch" title="切換本地模擬引擎或即時連線幣安公開行情">
+          <button class="mode-pill active" id="modeSimBtn" data-mode="sim">模擬演練</button>
+          <button class="mode-pill" id="modeLiveBtn" data-mode="live">實盤報價</button>
+        </div>
+
+        <button class="icon-btn" id="openCalcBtn" title="合約風控與以損定倉計算機">
+          🧮 風控計算機
+        </button>
+
+        <div class="account-pill" id="accountQuickPill" title="帳戶總權益 (點擊可重置模擬資金)">
+          <span class="acct-label">總權益</span>
+          <span class="acct-val mono" id="topEquity">10,000.00 USDT</span>
+          <span class="acct-pnl mono" id="topTotalPnl">+0.00%</span>
+        </div>
+
+        <button class="icon-btn danger-ghost" id="resetAccountBtn" title="重置模擬帳戶資金與紀錄">
+          ↺ 重置
+        </button>
+
+        <button class="icon-btn" id="openAuthBtn" title="登入 / 註冊雲端帳號 (同步資金與戰績)">
+          👤 登入 / 註冊
+        </button>
+      </div>
+    </header>
+
+    <!-- Active Scenario Mission Banner (visible only during a challenge) -->
+    <div class="mission-hud hidden" id="missionHud">
+      <div class="mission-hud-left">
+        <span class="mission-badge">實戰關卡進行中</span>
+        <strong id="missionHudTitle">關卡標題</strong>
+        <span class="mission-desc" id="missionHudGoal">目標說明</span>
+      </div>
+      <div class="mission-hud-progress" id="missionHudProgress">
+        <!-- Populated dynamically -->
+      </div>
+      <div class="mission-hud-actions">
+        <button class="btn-sm btn-accent" id="missionFinishBtn">結算評分</button>
+        <button class="btn-sm btn-ghost" id="missionExitBtn">離開關卡</button>
+      </div>
+    </div>
+
+    <!-- Active Multiplayer Battle HUD -->
+    <div class="mission-hud battle-hud hidden" id="battleHud">
+      <div class="mission-hud-left">
+        <span class="mission-badge battle-badge">⚔️ 多人對戰中</span>
+        <strong class="mono" id="battleHudRoom">房間 --</strong>
+        <span class="mission-chip mono accent" id="battleHudTimer">⏱ 00:00</span>
+      </div>
+      <div class="mission-hud-progress" id="battleHudTop3">
+        <!-- Populated dynamically with live player ranks -->
+      </div>
+      <div class="mission-hud-actions">
+        <button class="btn-sm btn-ghost" id="battleLeaveBtn">退出對戰</button>
+      </div>
+    </div>
+
+    <!-- Main Content Views -->
+    <main class="main-container">
+      <!-- ==================== VIEW 1: TRADING TERMINAL ==================== -->
+      <section class="view active" id="view-trade">
+        <!-- Ticker & Playback Bar -->
+        <div class="ticker-bar">
+          <div class="ticker-left">
+            <div class="symbol-selector">
+              <select id="symbolSelect" class="symbol-select">
+                <option value="BTCUSDT">BTCUSDT 永續</option>
+                <option value="ETHUSDT">ETHUSDT 永續</option>
+                <option value="SOLUSDT">SOLUSDT 永續</option>
+                <option value="BNBUSDT">BNBUSDT 永續</option>
+              </select>
+              <span class="connection-dot sim" id="feedStatusDot" title="行情來源狀態"></span>
+              <span class="connection-label" id="feedStatusText">本地高仿真引擎</span>
+            </div>
+
+            <div class="price-hero">
+              <span class="mark-price mono" id="tickerPrice">--</span>
+              <span class="price-change mono" id="tickerChange">--</span>
+            </div>
+
+            <div class="ticker-stats">
+              <div class="stat-item">
+                <span class="stat-lbl">24h 最高</span>
+                <span class="stat-val mono" id="tickerHigh">--</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-lbl">24h 最低</span>
+                <span class="stat-val mono" id="tickerLow">--</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-lbl">24h 成交量</span>
+                <span class="stat-val mono" id="tickerVol">--</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-lbl">資金費率 / 倒數</span>
+                <span class="stat-val mono accent" id="tickerFunding">+0.0100% / 07:59</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Simulation Playback Controls -->
+          <div class="playback-controls" id="playbackControls">
+            <span class="pb-label">行情回放</span>
+            <button class="pb-btn" id="pbToggleBtn" title="播放 / 暫停模擬行情">⏸ 暫停</button>
+            <button class="pb-btn" id="pbStepBtn" title="手動推進一根 K 線 (看盤複盤神技)">⏭ +1根K線</button>
+            <div class="pb-speed-group">
+              <button class="pb-speed active" data-speed="1">1x</button>
+              <button class="pb-speed" data-speed="2">2x</button>
+              <button class="pb-speed" data-speed="5">5x</button>
+              <button class="pb-speed" data-speed="10">10x</button>
+            </div>
+            <button class="pb-btn accent-outline" id="pbNewWaveBtn" title="重新生成一段全新行情走勢">🎲 換新行情</button>
+          </div>
+        </div>
+
+        <!-- Terminal Grid -->
+        <div class="terminal-grid">
+          <!-- Left + Center: Chart + Positions/Coach -->
+          <div class="terminal-center">
+            <!-- Chart Toolbar -->
+            <div class="chart-toolbar">
+              <div class="toolbar-group">
+                <span class="tb-tag">週期</span>
+                <button class="tf-btn" data-tf="1m">1m</button>
+                <button class="tf-btn" data-tf="5m">5m</button>
+                <button class="tf-btn active" data-tf="15m">15m</button>
+                <button class="tf-btn" data-tf="1H">1H</button>
+                <button class="tf-btn" data-tf="4H">4H</button>
+                <button class="tf-btn" data-tf="1D">1D</button>
+              </div>
+
+              <div class="toolbar-divider"></div>
+
+              <div class="toolbar-group">
+                <span class="tb-tag">主圖</span>
+                <button class="ind-btn active" data-ind="ma">MA</button>
+                <button class="ind-btn" data-ind="ema">EMA</button>
+                <button class="ind-btn" data-ind="boll">BOLL</button>
+                <button class="ind-btn active" data-ind="patterns" title="在 K 線上自動標示經典形態">形態標註</button>
+              </div>
+
+              <div class="toolbar-divider"></div>
+
+              <div class="toolbar-group">
+                <span class="tb-tag">副圖</span>
+                <button class="sub-btn active" data-sub="vol">VOL</button>
+                <button class="sub-btn active" data-sub="macd">MACD</button>
+                <button class="sub-btn" data-sub="rsi">RSI</button>
+                <button class="sub-btn" data-sub="kdj">KDJ</button>
+              </div>
+
+              <div class="toolbar-divider"></div>
+
+              <div class="toolbar-group">
+                <span class="tb-tag">畫線</span>
+                <button class="draw-btn active" data-tool="cursor" title="十字游標 / 拖曳平移">✛</button>
+                <button class="draw-btn" data-tool="hline" title="水平支撐/阻力線 (點擊圖表放置)">─</button>
+                <button class="draw-btn" data-tool="trendline" title="趨勢線 (兩點連線)">╱</button>
+                <button class="draw-btn" data-tool="fib" title="斐波那契回撤 (兩點拉出 0.382/0.5/0.618)">Fib</button>
+                <button class="draw-btn" data-tool="rr" title="多空盈虧比尺 (依序點擊進場價、止損價)">R:R</button>
+                <button class="draw-btn clear-btn" id="clearDrawingsBtn" title="清除所有畫線">🗑</button>
+                <button class="draw-btn" id="resetZoomBtn" title="重置縮放回到最新 K 線">⟲</button>
+              </div>
+            </div>
+
+            <!-- Interactive K-Line Canvas Container -->
+            <div class="chart-stage" id="chartStage">
+              <canvas id="klineCanvas"></canvas>
+              <!-- Floating OHLCV Info HUD -->
+              <div class="chart-hud mono" id="chartHud">
+                <span id="hudTime">--</span>
+                <span>開 <b id="hudOpen">--</b></span>
+                <span>高 <b id="hudHigh">--</b></span>
+                <span>低 <b id="hudLow">--</b></span>
+                <span>收 <b id="hudClose">--</b></span>
+                <span>漲跌 <b id="hudChg">--</b></span>
+                <span>量 <b id="hudVol">--</b></span>
+              </div>
+              <div class="chart-ind-legend mono" id="chartIndLegend"></div>
+              <div class="draw-hint hidden" id="drawHint">請點擊圖表放置起點...</div>
+            </div>
+
+            <!-- Bottom Dock: Positions / Orders / History / Live Chart Coach -->
+            <div class="bottom-dock">
+              <div class="dock-tabs">
+                <button class="dock-tab active" data-dock="positions">
+                  當前持倉 <span class="badge" id="posCountBadge">0</span>
+                </button>
+                <button class="dock-tab" data-dock="orders">
+                  當前委託 <span class="badge" id="orderCountBadge">0</span>
+                </button>
+                <button class="dock-tab" data-dock="history">
+                  平倉紀錄 <span class="badge" id="histCountBadge">0</span>
+                </button>
+                <button class="dock-tab coach-tab" data-dock="coach">
+                  🎓 K線即時解盤助手
+                </button>
+                <button class="dock-tab battle-tab hidden" data-dock="battle" id="dockBattleTab">
+                  ⚔️ 即時對戰榜
+                </button>
+                <div class="dock-tabs-spacer"></div>
+                <button class="btn-xs danger-ghost" id="closeAllPosBtn" title="市價平掉所有持倉">一鍵全平</button>
+              </div>
+
+              <div class="dock-body">
+                <!-- Positions Table -->
+                <div class="dock-pane active" id="dock-positions">
+                  <div class="table-wrap">
+                    <table class="data-table">
+                      <thead>
+                        <tr>
+                          <th>合約 / 方向</th>
+                          <th>倉位數量</th>
+                          <th>開倉均價</th>
+                          <th>標記價格</th>
+                          <th>預估強平價</th>
+                          <th>保證金</th>
+                          <th>未實現盈虧 (ROE%)</th>
+                          <th>止盈 / 止損</th>
+                          <th>操作</th>
+                        </tr>
+                      </thead>
+                      <tbody id="positionsTbody">
+                        <tr class="empty-row"><td colspan="9">目前沒有持倉 — 可使用右側下單面板練習開多或開空，或點擊上方「K線即時解盤助手」觀察進場訊號。</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- Open Orders Table -->
+                <div class="dock-pane" id="dock-orders">
+                  <div class="table-wrap">
+                    <table class="data-table">
+                      <thead>
+                        <tr>
+                          <th>時間</th>
+                          <th>合約 / 類型</th>
+                          <th>方向</th>
+                          <th>委託/觸發價</th>
+                          <th>數量</th>
+                          <th>槓桿</th>
+                          <th>止盈 / 止損</th>
+                          <th>操作</th>
+                        </tr>
+                      </thead>
+                      <tbody id="ordersTbody">
+                        <tr class="empty-row"><td colspan="8">目前沒有掛單委託。</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- History Table -->
+                <div class="dock-pane" id="dock-history">
+                  <div class="table-wrap">
+                    <table class="data-table">
+                      <thead>
+                        <tr>
+                          <th>平倉時間</th>
+                          <th>合約 / 方向</th>
+                          <th>開倉均價</th>
+                          <th>平倉均價</th>
+                          <th>數量</th>
+                          <th>手續費</th>
+                          <th>已實現盈虧 (ROE%)</th>
+                          <th>平倉原因</th>
+                        </tr>
+                      </thead>
+                      <tbody id="historyTbody">
+                        <tr class="empty-row"><td colspan="8">尚無歷史平倉紀錄。</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- Live Chart Coach -->
+                <div class="dock-pane" id="dock-coach">
+                  <div class="coach-grid" id="liveCoachContent">
+                    <!-- Dynamically populated by real-time technical analyzer -->
+                  </div>
+                </div>
+
+                <!-- Live Multiplayer Leaderboard & Feed -->
+                <div class="dock-pane" id="dock-battle">
+                  <div class="battle-dock-grid" id="battleDockContent"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Middle-Right: Order Book & Recent Trades -->
+          <div class="terminal-book">
+            <div class="panel-header-tabs">
+              <button class="mini-tab active" data-book="orderbook">委託簿</button>
+              <button class="mini-tab" data-book="trades">最新成交</button>
+            </div>
+
+            <div class="book-pane active" id="book-orderbook">
+              <div class="ob-head mono">
+                <span>價格 (USDT)</span>
+                <span>數量</span>
+                <span>累計</span>
+              </div>
+              <div class="ob-asks mono" id="obAsks"></div>
+              <div class="ob-mid mono">
+                <span class="ob-mid-price" id="obMidPrice">--</span>
+                <span class="ob-spread" id="obSpread">點差 --</span>
+              </div>
+              <div class="ob-bids mono" id="obBids"></div>
+            </div>
+
+            <div class="book-pane" id="book-trades">
+              <div class="ob-head mono">
+                <span>價格 (USDT)</span>
+                <span>數量</span>
+                <span>時間</span>
+              </div>
+              <div class="trades-list mono" id="recentTradesList"></div>
+            </div>
+          </div>
+
+          <!-- Far-Right: Perpetual Futures Order Panel -->
+          <aside class="terminal-order">
+            <!-- Margin Mode & Leverage -->
+            <div class="order-top-row">
+              <button class="margin-mode-btn" id="marginModeBtn" title="切換全倉 / 逐倉保證金模式">逐倉</button>
+              <button class="leverage-btn mono" id="leverageBtn" title="調整槓桿倍數">10x ▾</button>
+            </div>
+
+            <!-- Inline Leverage Popover Slider -->
+            <div class="leverage-drawer hidden" id="leverageDrawer">
+              <div class="lev-header">
+                <span>調整槓桿倍數</span>
+                <strong class="mono accent" id="levDisplayVal">10x</strong>
+              </div>
+              <input type="range" id="leverageSlider" min="1" max="125" value="10" />
+              <div class="lev-presets">
+                <button data-lev="2">2x</button>
+                <button data-lev="5">5x</button>
+                <button data-lev="10">10x</button>
+                <button data-lev="20">20x</button>
+                <button data-lev="50">50x</button>
+                <button data-lev="100">100x</button>
+              </div>
+              <div class="lev-warning" id="levWarning">
+                建議新手使用 2x ~ 10x 槓桿，搭配嚴格止損。
+              </div>
+              <button class="btn-sm btn-accent full-w" id="levConfirmBtn">確認槓桿</button>
+            </div>
+
+            <!-- Order Type Tabs -->
+            <div class="order-type-tabs">
+              <button class="otype-btn active" data-otype="market">市價單</button>
+              <button class="otype-btn" data-otype="limit">限價單</button>
+              <button class="otype-btn" data-otype="stop">條件單</button>
+            </div>
+
+            <!-- Available Balance -->
+            <div class="balance-row">
+              <span class="muted">可用保證金</span>
+              <span class="mono" id="availBalance">10,000.00 USDT</span>
+            </div>
+
+            <!-- Trigger Price (Stop Order only) -->
+            <div class="input-group hidden" id="triggerPriceGroup">
+              <label>觸發價格</label>
+              <div class="input-box">
+                <input type="number" step="any" id="triggerPriceInput" placeholder="輸入觸發價" />
+                <span class="unit">USDT</span>
+              </div>
+            </div>
+
+            <!-- Limit Price (Limit / Stop Order) -->
+            <div class="input-group hidden" id="limitPriceGroup">
+              <label>委託價格</label>
+              <div class="input-box">
+                <input type="number" step="any" id="limitPriceInput" placeholder="點擊盤口或輸入價格" />
+                <button class="input-action-btn" id="fillLastPriceBtn">最新</button>
+              </div>
+            </div>
+
+            <!-- Order Size in USDT Margin or Notional -->
+            <div class="input-group">
+              <div class="label-row">
+                <label>投入保證金 (成本)</label>
+                <span class="mini-note mono" id="notionalDisplay">名義價值: 0 USDT</span>
+              </div>
+              <div class="input-box">
+                <input type="number" step="any" id="marginInput" value="500" min="10" />
+                <span class="unit">USDT</span>
+              </div>
+            </div>
+
+            <!-- Percent Slider -->
+            <div class="pct-selector">
+              <button class="pct-btn" data-pct="10">10%</button>
+              <button class="pct-btn" data-pct="25">25%</button>
+              <button class="pct-btn" data-pct="50">50%</button>
+              <button class="pct-btn" data-pct="75">75%</button>
+              <button class="pct-btn" data-pct="100">100%</button>
+            </div>
+
+            <!-- TP / SL Controls -->
+            <div class="tpsl-box">
+              <label class="checkbox-row">
+                <input type="checkbox" id="enableTpSl" checked />
+                <span>開倉同時設定止盈 / 止損 (強烈建議)</span>
+              </label>
+
+              <div class="tpsl-inputs" id="tpslInputs">
+                <div class="tpsl-row">
+                  <span class="tag-tp">止盈 ROE%</span>
+                  <input type="number" id="tpPctInput" value="15" step="1" placeholder="選填" />
+                  <span class="unit-sm">%</span>
+                  <span class="tag-sl">止損 ROE%</span>
+                  <input type="number" id="slPctInput" value="8" step="1" placeholder="選填" />
+                  <span class="unit-sm">%</span>
+                </div>
+                <div class="tpsl-price-preview mono" id="tpslPreview">
+                  做多 TP: -- / SL: --
+                </div>
+              </div>
+            </div>
+
+            <!-- Order Summary Preview -->
+            <div class="order-preview mono">
+              <div class="preview-line">
+                <span>預估數量</span>
+                <span id="estQty">0.0000</span>
+              </div>
+              <div class="preview-line">
+                <span>多單強平價</span>
+                <span class="up" id="estLongLiq">--</span>
+              </div>
+              <div class="preview-line">
+                <span>空單強平價</span>
+                <span class="down" id="estShortLiq">--</span>
+              </div>
+              <div class="preview-line">
+                <span>預估手續費</span>
+                <span id="estFee">-- USDT</span>
+              </div>
+            </div>
+
+            <!-- Buy Long / Sell Short Buttons -->
+            <div class="order-action-btns">
+              <button class="btn-long" id="btnOpenLong">
+                <span class="btn-main-txt">開多 / 看漲</span>
+                <span class="btn-sub-txt">Long</span>
+              </button>
+              <button class="btn-short" id="btnOpenShort">
+                <span class="btn-main-txt">開空 / 看跌</span>
+                <span class="btn-sub-txt">Short</span>
+              </button>
+            </div>
+
+            <!-- Quick Account Health Box -->
+            <div class="account-health-box">
+              <div class="health-header">
+                <span>帳戶風控狀態</span>
+                <span class="health-badge safe" id="marginHealthBadge">安全</span>
+              </div>
+              <div class="health-line mono">
+                <span>錢包餘額</span>
+                <span id="acctWalletBal">10,000.00</span>
+              </div>
+              <div class="health-line mono">
+                <span>未實現盈虧</span>
+                <span id="acctUnrealized">0.00</span>
+              </div>
+              <div class="health-line mono">
+                <span>佔用保證金</span>
+                <span id="acctUsedMargin">0.00</span>
+              </div>
+              <div class="health-line mono">
+                <span>保證金維持率</span>
+                <span id="acctMarginRatio">0.00%</span>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 2: K-LINE ACADEMY ==================== -->
+      <section class="view" id="view-academy">
+        <div class="academy-layout">
+          <aside class="academy-sidebar">
+            <div class="academy-sidebar-header">
+              <h2>K 線看盤實戰課程</h2>
+              <p>從零建立專業技術分析與合約風控體系</p>
+              <div class="academy-progress">
+                <div class="progress-bar"><div class="progress-fill" id="academyProgressFill" style="width: 0%"></div></div>
+                <span id="academyProgressText">已完成 0 / 0 堂</span>
+              </div>
+            </div>
+            <div class="academy-nav-list" id="academyNavList">
+              <!-- Populated by academyView.js -->
+            </div>
+          </aside>
+
+          <div class="academy-content" id="academyContent">
+            <!-- Populated by academyView.js -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 3: INTERACTIVE QUIZ ==================== -->
+      <section class="view" id="view-quiz">
+        <div class="quiz-container" id="quizContainer">
+          <!-- Populated by academyView.js -->
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 4: PRACTICE SCENARIOS ==================== -->
+      <section class="view" id="view-scenarios">
+        <div class="scenarios-wrapper">
+          <div class="section-hero">
+            <div>
+              <h1>實戰劇本關卡訓練</h1>
+              <p>精選加密貨幣合約市場 6 大高頻經典行情結構。無需苦等行情，直接切入關鍵轉折點演練進出場與止損紀律。</p>
+            </div>
+            <div class="scenario-summary-badge" id="scenarioSummaryBadge">
+              通關進度：0 / 6
+            </div>
+          </div>
+          <div class="scenarios-grid" id="scenariosGrid">
+            <!-- Populated by app.js -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 5: TRADE ANALYTICS ==================== -->
+      <section class="view" id="view-analytics">
+        <div class="analytics-wrapper" id="analyticsWrapper">
+          <!-- Populated by analyticsView.js -->
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 6: MULTIPLAYER BATTLE ==================== -->
+      <section class="view" id="view-battle"></section>
+    </main>
+
+    <!-- Risk & Position Sizing Calculator Modal -->
+    <div class="modal-backdrop hidden" id="calcModal">
+      <div class="modal-card calc-modal-card">
+        <div class="modal-header">
+          <h3>🧮 合約風控與「以損定倉」計算機</h3>
+          <button class="modal-close" id="closeCalcModal">✕</button>
+        </div>
+        <div class="modal-body" id="calcModalBody">
+          <!-- Populated by calculatorModal.js -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Edit Position TP/SL Modal -->
+    <div class="modal-backdrop hidden" id="tpslModal">
+      <div class="modal-card small-modal">
+        <div class="modal-header">
+          <h3>修改止盈 / 止損 (TP / SL)</h3>
+          <button class="modal-close" id="closeTpslModal">✕</button>
+        </div>
+        <div class="modal-body" id="tpslModalBody"></div>
+      </div>
+    </div>
+
+    <!-- Scenario Result Modal -->
+    <div class="modal-backdrop hidden" id="missionResultModal">
+      <div class="modal-card small-modal">
+        <div class="modal-header">
+          <h3>🏆 關卡實戰結算報告</h3>
+          <button class="modal-close" id="closeMissionResultModal">✕</button>
+        </div>
+        <div class="modal-body" id="missionResultBody"></div>
+      </div>
+    </div>
+
+    <!-- Multiplayer Battle Podium Modal -->
+    <div class="modal-backdrop hidden" id="battleResultModal">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3>🏆 多人連線對戰 — 最終結算頒獎台</h3>
+          <button class="modal-close" id="closeBattleResultModal">✕</button>
+        </div>
+        <div class="modal-body" id="battleResultBody"></div>
+      </div>
+    </div>
+
+    <!-- Cloud Account Register / Login Modal -->
+    <div class="modal-backdrop hidden" id="authModal">
+      <div class="modal-card small-modal">
+        <div class="modal-header">
+          <h3>👤 雲端帳號與 Cloudflare D1 同步</h3>
+          <button class="modal-close" id="closeAuthModal">✕</button>
+        </div>
+        <div class="modal-body" id="authModalBody"></div>
+      </div>
+    </div>
+
+    <!-- Toast Notification Stack -->
+    <div class="toast-stack" id="toastStack"></div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
+

@@ -1,0 +1,8 @@
+# Local binaries & runtime data
+bin/
+data/
+*.db
+*.sqlite
+.wrangler/
+node_modules/
+.DS_Store
