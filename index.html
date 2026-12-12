@@ -51,6 +51,23 @@
       </div>
 
       <div class="topbar-right">
+        <!-- Multi-Genre Music & SFX Controller -->
+        <div class="music-bar" title="切換背景音樂風格與交易音效">
+          <select id="bgmSelect" class="music-select" aria-label="背景音樂電台">
+            <option value="off">🔇 音樂: 關</option>
+            <option value="lofi">☕ Lo-Fi 專注</option>
+            <option value="synth">🌃 賽博龐克</option>
+            <option value="epic">⚔️ 史詩對戰</option>
+            <option value="chiptune">🎹 8-Bit 電玩</option>
+          </select>
+          <input type="range" id="bgmVolSlider" class="music-vol" min="0" max="1" step="0.05" value="0.35" title="音樂音量" />
+          <button class="sfx-btn active" id="sfxToggleBtn" title="開關交易提示音效">🔊</button>
+        </div>
+
+        <div class="streak-pill hidden mono" id="streakPill" title="目前連續獲利平倉次數">
+          🔥 0連勝
+        </div>
+
         <div class="mode-switch" title="切換本地模擬引擎或即時連線幣安公開行情">
           <button class="mode-pill active" id="modeSimBtn" data-mode="sim">模擬演練</button>
           <button class="mode-pill" id="modeLiveBtn" data-mode="live">實盤報價</button>

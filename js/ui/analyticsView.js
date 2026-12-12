@@ -4,6 +4,7 @@
  */
 
 import { formatPrice } from '../data/marketData.js';
+import { ACHIEVEMENTS, loadUnlockedBadges } from './funFx.js';
 
 function drawEquityCurve(canvas, points, initialBalance) {
   const dpr = window.devicePixelRatio || 1;
@@ -89,6 +90,7 @@ export function renderAnalyticsView(containerEl, tradingEngine, priceMap, { onEx
   const stats = tradingEngine.getAnalytics(priceMap);
   const { summary } = stats;
   const pnlCls = summary.totalPnlPct >= 0 ? 'up' : 'down';
+  const unlocked = loadUnlockedBadges();
 
   containerEl.innerHTML = `
     <div class="section-hero">
@@ -158,6 +160,27 @@ export function renderAnalyticsView(containerEl, tradingEngine, priceMap, { onEx
             )
             .join('')}
         </div>
+      </div>
+    </div>
+
+    <div class="panel-card">
+      <h3>
+        <span>🏅 交易員榮譽成就徽章</span>
+        <span class="mono accent" style="font-size:12px">已解鎖 ${unlocked.size} / ${ACHIEVEMENTS.length}</span>
+      </h3>
+      <div class="badges-grid">
+        ${ACHIEVEMENTS.map((b) => {
+          const isOn = unlocked.has(b.id);
+          return `
+            <div class="badge-card ${isOn ? 'unlocked' : ''}">
+              <span class="badge-icon">${b.icon}</span>
+              <div>
+                <div style="font-weight:700;font-size:13px">${b.title} ${isOn ? '<span class="up" style="font-size:11px">✓</span>' : ''}</div>
+                <div class="muted" style="font-size:11.5px">${b.desc}</div>
+              </div>
+            </div>
+          `;
+        }).join('')}
       </div>
     </div>
 

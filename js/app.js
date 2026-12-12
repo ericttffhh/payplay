@@ -15,6 +15,8 @@ import { CalculatorModalController } from './ui/calculatorModal.js';
 import { MultiplayerClient } from './net/multiplayerClient.js';
 import { BattleViewController } from './ui/battleView.js';
 import { AuthClient } from './net/authClient.js';
+import { SoundEngine } from './audio/soundEngine.js';
+import { launchConfetti, triggerLiqShake, evaluateAchievements, BATTLE_TAUNTS, LIQ_QUOTES } from './ui/funFx.js';
 
 const STORAGE_KEY_TRADING = 'kpulse_trading_state_v1';
 const STORAGE_KEY_SCENARIOS = 'kpulse_scenario_grades_v1';
@@ -36,6 +38,8 @@ class KPulseApp {
     this.inBattle = false;
     this.battleSnapshot = null;
     this.battleState = null;
+    this.winStreak = 0;
+    this.sound = new SoundEngine();
 
     // Engines
     this.market = new MarketSimulator(this.symbol, this.timeframe);
@@ -304,6 +308,8 @@ class KPulseApp {
       this._syncAllUI();
       const totalPnl = closed.reduce((s, r) => s + r.pnl, 0);
       this.toast(`已一鍵全平 ${closed.length} 筆倉位，淨盈虧 ${totalPnl >= 0 ? '+' : ''}${totalPnl.toFixed(2)} USDT`, totalPnl >= 0 ? 'success' : 'error');
+      this.sound.playSfx(totalPnl >= 0 ? 'win' : 'sl');
+      this._handleTradeFunEffect(totalPnl, totalPnl >= 0 ? 10 : -5);
       if (this.inBattle) this._syncBattleState(`一鍵全平 ${totalPnl >= 0 ? '+' : ''}${totalPnl.toFixed(1)}U`);
     });
 
@@ -392,6 +398,27 @@ class KPulseApp {
     document.getElementById('openAuthBtn').addEventListener('click', () => this._openAuthModal());
     document.getElementById('closeAuthModal').addEventListener('click', () => {
       document.getElementById('authModal').classList.add('hidden');
+    });
+
+    // Music & SFX controls
+    const bgmSelect = document.getElementById('bgmSelect');
+    const bgmVol = document.getElementById('bgmVolSlider');
+    const sfxBtn = document.getElementById('sfxToggleBtn');
+    bgmVol.value = this.sound.volume;
+    sfxBtn.classList.toggle('active', this.sound.sfxEnabled);
+    sfxBtn.textContent = this.sound.sfxEnabled ? '🔊' : '🔇';
+
+    bgmSelect.addEventListener('change', () => {
+      this.sound.setTrack(bgmSelect.value);
+      if (bgmSelect.value !== 'off') {
+        this.toast(`🎵 已切換電台：${bgmSelect.options[bgmSelect.selectedIndex].text}`, 'info');
+      }
+    });
+    bgmVol.addEventListener('input', () => this.sound.setVolume(parseFloat(bgmVol.value)));
+    sfxBtn.addEventListener('click', () => {
+      this.sound.setSfxEnabled(!this.sound.sfxEnabled);
+      sfxBtn.classList.toggle('active', this.sound.sfxEnabled);
+      sfxBtn.textContent = this.sound.sfxEnabled ? '🔊' : '🔇';
     });
   }
 
@@ -507,6 +534,22 @@ class KPulseApp {
     for (const ev of events) {
       const t = ev.type === 'tp' || ev.type === 'fill' ? 'success' : ev.type === 'liquidation' ? 'error' : 'info';
       this.toast(ev.text, t);
+      if (ev.type === 'tp') {
+        this.sound.playSfx('tp');
+        this._handleTradeFunEffect(1, 20);
+      } else if (ev.type === 'sl') {
+        this.sound.playSfx('sl');
+        this._handleTradeFunEffect(-1, -5);
+      } else if (ev.type === 'liquidation') {
+        this.sound.playSfx('liq');
+        triggerLiqShake();
+        this.winStreak = 0;
+        this._updateStreakPill();
+        this.toast(LIQ_QUOTES[Math.floor(Math.random() * LIQ_QUOTES.length)], 'error');
+        this._checkAchievements();
+      } else if (ev.type === 'fill') {
+        this.sound.playSfx('open');
+      }
       this._savePersistedAccount();
     }
 
@@ -586,6 +629,7 @@ class KPulseApp {
 
     this._savePersistedAccount();
     this._syncAllUI();
+    this.sound.playSfx('open');
     this.toast(res.message, 'success');
     if (this.inBattle) {
       this._syncBattleState(`${side === 'long' ? '開多' : '開空'} ${this.leverage}x`);
@@ -850,6 +894,8 @@ class KPulseApp {
             this._savePersistedAccount();
             this._syncAllUI();
             this.toast(`平倉成交：${rec.pnl >= 0 ? '+' : ''}${rec.pnl.toFixed(2)} USDT (${rec.roePct.toFixed(1)}%)`, rec.pnl >= 0 ? 'success' : 'error');
+            this.sound.playSfx(rec.pnl >= 0 ? 'win' : 'sl');
+            this._handleTradeFunEffect(rec.pnl, rec.roePct);
             if (this.inBattle) this._syncBattleState(`平倉 ${rec.pnl >= 0 ? '+' : ''}${rec.pnl.toFixed(1)}U`);
           }
         } else if (act === 'tpsl') {
@@ -1255,6 +1301,7 @@ class KPulseApp {
     this.switchView('trade');
     this._recomputeAndSync();
     this._renderBattleLiveUI();
+    this._checkAchievements(true);
     this.toast(`⚔️ 多人對戰開始！所有玩家同步觀看同一條 ${room.symbol} K 線！`, 'success');
   }
 
@@ -1333,6 +1380,9 @@ class KPulseApp {
         <div class="battle-feed-box" style="flex:1">
           ${feed.map((f) => `<div class="feed-line"><span class="muted mono">[${f.time}]</span> ${f.text}</div>`).join('')}
         </div>
+        <div class="taunt-bar">
+          ${BATTLE_TAUNTS.map((t) => `<button class="taunt-btn" data-taunt="${t}">${t}</button>`).join('')}
+        </div>
         <div style="display:flex;gap:6px">
           <div class="input-box" style="flex:1"><input type="text" id="arenaChatInput" placeholder="傳送戰場訊息..." /></div>
           <button class="btn-xs btn-accent" id="arenaChatSendBtn">發送</button>
@@ -1349,6 +1399,9 @@ class KPulseApp {
     document.getElementById('arenaChatSendBtn')?.addEventListener('click', sendArenaChat);
     document.getElementById('arenaChatInput')?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') sendArenaChat();
+    });
+    dockEl.querySelectorAll('.taunt-btn').forEach((btn) => {
+      btn.addEventListener('click', () => this.mpClient.sendChat(btn.dataset.taunt));
     });
   }
 
@@ -1401,6 +1454,47 @@ class KPulseApp {
     document.getElementById('battleExitArenaBtn').addEventListener('click', () => {
       document.getElementById('battleResultModal').classList.add('hidden');
       this._exitBattle(false);
+    });
+  }
+
+  _handleTradeFunEffect(pnl, roePct) {
+    if (pnl > 0) {
+      this.winStreak++;
+      if (roePct >= 10 || this.winStreak >= 3) launchConfetti();
+      if (this.winStreak >= 2) {
+        const titles = { 2: '二連勝！手感不錯 🔥', 3: '三連勝！盤感發燙 ⚡', 5: '五連勝！華爾街之狼 👑' };
+        this.toast(titles[this.winStreak] || `🔥 ${this.winStreak} 連勝制霸中！`, 'success');
+      }
+    } else {
+      this.winStreak = 0;
+    }
+    this._updateStreakPill();
+    this._checkAchievements();
+  }
+
+  _updateStreakPill() {
+    const pill = document.getElementById('streakPill');
+    if (!pill) return;
+    if (this.winStreak >= 2) {
+      pill.textContent = `🔥 ${this.winStreak}連勝`;
+      pill.classList.remove('hidden');
+    } else {
+      pill.classList.add('hidden');
+    }
+  }
+
+  _checkAchievements(joinedBattle = false) {
+    const completedLessonsCount = JSON.parse(localStorage.getItem('kpulse_completed_lessons') || '[]').length;
+    const { newlyUnlocked } = evaluateAchievements({
+      tradeHistory: this.trading.tradeHistory,
+      winStreak: this.winStreak,
+      completedLessonsCount,
+      joinedBattle,
+    });
+    newlyUnlocked.forEach((b) => {
+      this.sound.playSfx('achievement');
+      launchConfetti();
+      this.toast(`🏅 解鎖新成就【${b.icon} ${b.title}】：${b.desc}`, 'success');
     });
   }
 
